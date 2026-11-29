@@ -77,6 +77,19 @@ describe("API transport",()=>{
   await expect(apiRequest("/api/v1/tasks")).rejects.toMatchObject({message:"Não foi possível conectar. Verifique sua conexão e tente novamente."});
   expect(fetchMock).not.toHaveBeenCalled();
  });
+ it("does not sign out a replacement session when an older token receives 401",async()=>{
+  let resolve!: (value:Response)=>void;
+  vi.mocked(accessToken).mockResolvedValueOnce("old-session").mockResolvedValueOnce("new-session");
+  vi.spyOn(globalThis,"fetch").mockImplementation(()=>new Promise(done=>{resolve=done;}));
+  const unauthorized=vi.fn();window.addEventListener("taskdesk:unauthorized",unauthorized);
+  try {
+   const operation=apiRequest("/api/v1/tasks");
+   await Promise.resolve();
+   resolve(new Response(null,{status:401}));
+   await expect(operation).rejects.toMatchObject({status:401});
+   expect(unauthorized).not.toHaveBeenCalled();
+  } finally {window.removeEventListener("taskdesk:unauthorized",unauthorized);}
+ });
  it("does not dispatch unauthorized after the deadline has canceled a pending response",async()=>{
   vi.useFakeTimers();
   const unauthorized=vi.fn();window.addEventListener("taskdesk:unauthorized",unauthorized);

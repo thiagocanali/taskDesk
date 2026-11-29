@@ -15,7 +15,6 @@ export async function apiRequest<T>(url: string, options: ApiRequestOptions = {}
  let timedOut = false;
  let requestId: string | null = null;
  const cancel = () => controller.abort();
- const credentials = Promise.resolve().then(() => accessToken());
  const aborted = () => new DOMException("Requisição cancelada.", "AbortError");
  let rejectAbort!: () => void;
  const cancellation = new Promise<never>((_resolve, reject) => {
@@ -27,7 +26,7 @@ export async function apiRequest<T>(url: string, options: ApiRequestOptions = {}
  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
  const perform = async () => {
   if (controller.signal.aborted) throw aborted();
-  const token = await credentials;
+  const token = await accessToken();
   if (controller.signal.aborted) throw aborted();
   const headers = new Headers(init.headers);
   if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
@@ -36,7 +35,13 @@ export async function apiRequest<T>(url: string, options: ApiRequestOptions = {}
   if (controller.signal.aborted) throw aborted();
   const id = response.headers.get("X-Request-ID");
   requestId = id && /^[a-f0-9-]{36}$/i.test(id) ? id : null;
-  if (response.status === 401 && !controller.signal.aborted) window.dispatchEvent(new Event("taskdesk:unauthorized"));
+  if (response.status === 401 && token) {
+   // A previous session may have been replaced while this request was in flight.
+   const currentToken = await accessToken().catch(() => null);
+   if (!controller.signal.aborted && currentToken === token) {
+    window.dispatchEvent(new Event("taskdesk:unauthorized"));
+   }
+  }
   if (!response.ok) {
    const body: unknown = await response.json().catch(() => null);
    const message = typeof body === "object" && body !== null && "error" in body && typeof body.error === "string"
