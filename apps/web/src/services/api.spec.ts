@@ -71,6 +71,25 @@ describe("API transport",()=>{
    expect(unauthorized).not.toHaveBeenCalled();
   } finally {window.removeEventListener("taskdesk:unauthorized",unauthorized);}
  });
+ it("does not hide a rejected credential read behind a generic network error",async()=>{
+  vi.mocked(accessToken).mockRejectedValue(new Error("Sua sessão expirou. Entre novamente."));
+  const fetchMock=vi.spyOn(globalThis,"fetch");
+  await expect(apiRequest("/api/v1/tasks")).rejects.toMatchObject({message:"Não foi possível conectar. Verifique sua conexão e tente novamente."});
+  expect(fetchMock).not.toHaveBeenCalled();
+ });
+ it("does not dispatch unauthorized after the deadline has canceled a pending response",async()=>{
+  vi.useFakeTimers();
+  const unauthorized=vi.fn();window.addEventListener("taskdesk:unauthorized",unauthorized);
+  let resolve!: (value:Response)=>void;
+  vi.spyOn(globalThis,"fetch").mockImplementation(()=>new Promise(done=>{resolve=done;}));
+  try {
+   const operation=apiRequest("/api/v1/tasks",{timeoutMs:10});
+   const assertion=expect(operation).rejects.toMatchObject({status:0,message:expect.stringContaining("demorou demais")});
+   await vi.advanceTimersByTimeAsync(10);await assertion;
+   resolve(new Response(null,{status:401}));await Promise.resolve();
+   expect(unauthorized).not.toHaveBeenCalled();
+  } finally {window.removeEventListener("taskdesk:unauthorized",unauthorized);}
+ });
  it("handles invalid server JSON and transport failures with safe messages",async()=>{
   const fetchMock=vi.spyOn(globalThis,"fetch").mockResolvedValueOnce(new Response("not-json"))
    .mockRejectedValueOnce(new Error("private network detail"));

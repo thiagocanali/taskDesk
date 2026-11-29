@@ -89,3 +89,7 @@ timeout is not a measured SLA or a guarantee of server availability.
 | TD-207 | 01 / P1 | Bound requests without automatic retries | IN_REVIEW | Timeout while awaiting credentials or mutation response; no late fetch |
 | TD-208 | 01 / P1 | Cancel obsolete dashboard reads | IN_REVIEW | Filter/unmount cancellation plus retained generation guards |
 | TD-209 | 18 / P0 | Regression tests and diagnosis guidance | IN_REVIEW | Transport/unit and dashboard interaction coverage; final-head CI |
+
+## Additional response-race regression
+
+The transport now explicitly suppresses unauthorized notifications if its own deadline has already aborted the request, even when a mocked or noncompliant transport delivers a late 401. This prevents expired requests from unexpectedly logging out a newer session. The client also normalizes unexpected aborts to an AbortError; tests cover the late timeout/401 race and rejected credentials. This remains part of PR #25 and does not change API contracts or hosted configuration.

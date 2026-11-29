@@ -15,6 +15,7 @@ export async function apiRequest<T>(url: string, options: ApiRequestOptions = {}
  let timedOut = false;
  let requestId: string | null = null;
  const cancel = () => controller.abort();
+ const credentials = Promise.resolve().then(() => accessToken());
  const aborted = () => new DOMException("Requisição cancelada.", "AbortError");
  let rejectAbort!: () => void;
  const cancellation = new Promise<never>((_resolve, reject) => {
@@ -26,7 +27,7 @@ export async function apiRequest<T>(url: string, options: ApiRequestOptions = {}
  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
  const perform = async () => {
   if (controller.signal.aborted) throw aborted();
-  const token = await accessToken();
+  const token = await credentials;
   if (controller.signal.aborted) throw aborted();
   const headers = new Headers(init.headers);
   if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
@@ -35,7 +36,7 @@ export async function apiRequest<T>(url: string, options: ApiRequestOptions = {}
   if (controller.signal.aborted) throw aborted();
   const id = response.headers.get("X-Request-ID");
   requestId = id && /^[a-f0-9-]{36}$/i.test(id) ? id : null;
-  if (response.status === 401) window.dispatchEvent(new Event("taskdesk:unauthorized"));
+  if (response.status === 401 && !controller.signal.aborted) window.dispatchEvent(new Event("taskdesk:unauthorized"));
   if (!response.ok) {
    const body: unknown = await response.json().catch(() => null);
    const message = typeof body === "object" && body !== null && "error" in body && typeof body.error === "string"
@@ -51,6 +52,7 @@ export async function apiRequest<T>(url: string, options: ApiRequestOptions = {}
   if (externalSignal?.aborted) throw aborted();
   if (timedOut) throw new ApiError("A conexão demorou demais. Atualize os dados antes de tentar novamente.", 0, requestId);
   if (error instanceof ApiError) throw error;
+  if (controller.signal.aborted) throw aborted();
   throw new ApiError("Não foi possível conectar. Verifique sua conexão e tente novamente.", 0, requestId);
  } finally {
   clearTimeout(timer);
