@@ -6,7 +6,7 @@ export interface AttemptDecision { allowed: boolean; retryAfter: number; }
 
 /** Derived identifiers are still personal data; do not log or expose these keys. */
 export function accountAttemptKey(email: unknown): string | null {
- if (typeof email !== "string") return null;
+ if (typeof email !== "string" || email.length > 320) return null;
  const normalized = normalizeEmail(email);
  if (normalized.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) return null;
  return createHash("sha256").update(`taskdesk:auth:${normalized}`).digest("hex");
