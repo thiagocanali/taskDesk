@@ -9,11 +9,12 @@ describe("shared authentication budgets", () => {
  it("normalizes the same account without retaining its email in the key", () => {
   const key=accountAttemptKey(" User@Example.test ");
   expect(key).toBe(accountAttemptKey("user@example.test"));
-  expect(key).toBe(accountAttemptKey(" ".repeat(1000)+"user@example.test"));
+  expect(accountAttemptKey(" ".repeat(1000)+"user@example.test")).toBeNull();
   expect(key).toMatch(/^[a-f0-9]{64}$/);
   expect(key).not.toBe(accountAttemptKey("other@example.test"));
   expect(accountAttemptKey(undefined)).toBeNull();
   expect(accountAttemptKey("a".repeat(1000))).toBeNull();
+  expect(accountAttemptKey("user@example.test"+" ".repeat(100000))).toBeNull();
   expect(accountAttemptKey("invalid")).toBeNull();
  });
  it("returns a retry budget before touching credentials", async () => {
