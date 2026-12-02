@@ -88,23 +88,40 @@ async function signOut() {
   </template>
   <main v-else class="auth-shell">
     <section class="auth-card" aria-labelledby="auth-title">
-      <p class="eyebrow">SEU ESPAÇO DE TRABALHO</p>
-      <h1 id="auth-title">taskDesk</h1>
-      <p v-if="loading" role="status">Verificando sua sessão...</p>
-      <template v-else-if="!authClient && !neonMode">
-        <h2>Acesso indisponível</h2>
-        <p>Estamos preparando seu espaço. Tente novamente mais tarde.</p>
-      </template>
-      <form v-else @submit.prevent="signIn">
-        <p>{{ registering ? "Crie sua conta para começar." : "Entre para acessar suas tarefas." }}</p>
-        <p v-if="error" class="feedback feedback-error" role="alert">{{ error }}</p>
-        <label class="field-label" for="login-email">E-mail</label>
-        <input id="login-email" v-model="email" type="email" autocomplete="username" required :disabled="saving" />
-        <label class="field-label" for="login-password">Senha</label>
-        <input id="login-password" v-model="password" type="password" autocomplete="current-password" required :disabled="saving" />
-        <button class="primary-button" type="submit" :disabled="saving">{{ saving ? "Aguarde..." : registering ? "Cadastrar e entrar" : "Entrar" }}
-        <button v-if="neonMode" class="secondary-button" type="button" :disabled="saving" @click="registering = !registering">{{ registering ? "Já tenho conta" : "Criar conta" }}</button></button>
-      </form>
+      <div class="auth-intro">
+        <a class="brand auth-brand" href="/" aria-label="taskDesk início">
+          <span class="brand-mark">t</span>
+          <span>task<span class="brand-light">Desk</span></span>
+        </a>
+        <p class="eyebrow">SEU ESPAÇO DE TRABALHO</p>
+        <h1 id="auth-title">Um passo de cada vez. O importante é seguir.</h1>
+        <p class="auth-intro-copy">Um lugar tranquilo para organizar compromissos, acompanhar retornos e concluir o que importa.</p>
+        <span class="auth-index">01 <span>—</span> FOCO NO QUE É ACIONÁVEL</span>
+      </div>
+      <div class="auth-form-panel">
+        <p class="eyebrow">BEM-VINDO DE VOLTA</p>
+        <h2>{{ registering ? "Crie seu espaço" : "Acesse sua conta" }}</h2>
+        <p v-if="loading" class="auth-support" role="status">Verificando sua sessão...</p>
+  <template v-else-if="!authClient && !neonMode">
+        <div class="auth-unavailable" role="status">
+          <span class="auth-unavailable-mark" aria-hidden="true">i</span>
+          <div>
+            <strong>Acesso não configurado</strong>
+            <p>O provedor de autenticação não está disponível neste ambiente. Seu painel continuará protegido até que a configuração seja concluída.</p>
+          </div>
+        </div>
+  </template>
+        <form v-else @submit.prevent="signIn">
+          <p class="auth-support">{{ registering ? "Comece a organizar suas tarefas." : "Entre para continuar de onde parou." }}</p>
+          <p v-if="error" class="feedback feedback-error" role="alert">{{ error }}</p>
+          <label class="field-label" for="login-email">E-mail</label>
+          <input id="login-email" v-model="email" type="email" autocomplete="username" required :disabled="saving" placeholder="voce@exemplo.com" />
+          <label class="field-label" for="login-password">Senha</label>
+          <input id="login-password" v-model="password" type="password" :autocomplete="registering ? 'new-password' : 'current-password'" required :disabled="saving" placeholder="Sua senha" />
+          <button class="primary-button auth-submit" type="submit" :disabled="saving">{{ saving ? "Aguarde..." : registering ? "Cadastrar e entrar" : "Entrar na sua conta" }}<span aria-hidden="true">→</span></button>
+          <button v-if="neonMode" class="auth-switch" type="button" :disabled="saving" @click="registering = !registering">{{ registering ? "Já tem uma conta? Entre" : "Ainda não tem conta? Criar uma" }}</button>
+        </form>
+      </div>
     </section>
   </main>
 </template>

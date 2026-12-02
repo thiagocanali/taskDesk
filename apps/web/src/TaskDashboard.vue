@@ -373,12 +373,12 @@ onMounted(loadTasks);
 
       <div class="content">
         <div class="page-heading">
-          <div>
-            <p class="eyebrow">ORGANIZE O QUE PRECISA DA SUA ATENÇÃO</p>
-            <h1>Visão geral</h1>
-            <p class="subtitle">Suas tarefas em um só lugar, sem transformar todo e-mail em pendência.</p>
+          <div class="page-heading-copy">
+            <p class="eyebrow">UM ESPAÇO PARA O QUE É ACIONÁVEL</p>
+            <h1>O que precisa acontecer<span>?</span></h1>
+            <p class="subtitle">Organize seus próximos passos. O resto pode esperar.</p>
           </div>
-          <span class="demo-badge" :class="apiConnected === false ? 'offline-badge' : apiConnected === true ? 'live-badge' : 'checking-badge'" role="status"><span></span>{{ apiConnected === false ? "API indisponível" : apiConnected === true ? "Dados da API" : "Verificando API" }}</span>
+          <span class="demo-badge" :class="apiConnected === false ? 'offline-badge' : apiConnected === true ? 'live-badge' : 'checking-badge'" role="status"><span></span>{{ apiConnected === false ? "API indisponível" : apiConnected === true ? "Dados sincronizados" : "Verificando conexão" }}</span>
         </div>
 
         <div v-if="errorMessage" class="feedback feedback-error" role="alert">
