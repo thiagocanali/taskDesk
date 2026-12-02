@@ -115,3 +115,17 @@ This batch adds the reviewed AuthAttempt schema proposal and per-account
 PostgreSQL budgets, failure-closed routing and concurrency/expiry/RLS tests.
 See AUDIT.md, IMPLEMENTATION_STATUS.md and adr/0001-shared-account-budgets.md.
 No hosted schema, identity provider or production configuration was changed.
+
+## Ciclo 14 — auditoria final para revisor externo (02/12/2026)
+
+**PR de referência:** #24, branch `fix/auth-registration-and-login-hardening`, HEAD `7f2a6510f873816bc3e7c121f0ba89c2ee243614`. Workflow `validate` terminou com success no SHA; esta evidência não é homologação de credenciais hospedadas.
+
+**Migration e acessos:** `apps/api/prisma/migrations/20261121190000_shared_auth_attempts/migration.sql` cria `AuthAttempt` com chave VARCHAR(64), contagem 1–11, expiração e índice, habilita RLS e não adiciona política de acesso público. O consumidor usa Prisma do backend com o papel de execução atual; confirmar que o pool hospedado tem concessões e políticas adequadas antes de liberar o código. `CREATE TABLE` não é prova de privilégio de aplicação nem de política de retenção. Somente acesso por conexão backend, sem exposed API direta.
+
+**Proteção contra abuso:** `apps/api/src/auth/routes.ts` aplica um limitador local por origem e um orçamento atômico compartilhado por conta nos POSTs login/register habilitados. Email inválido não cria bucket remoto; a proteção local permanece. Exaurir orçamento resulta em 429 + Retry-After; ausência da tabela ou indisponibilidade SQL falha fechada em 503, sem revelar internals. Ainda exige revisão independente dos limites de borda/trusted proxy, vazamento de consumo de orçamento entre usuários, retenção de chaves derivadas e estratégia anti-rotação de identificadores.
+
+**Dependências:** o pacote `cross-spawn` foi efetivamente encontrado em `node_modules/cross-spawn@7.1.0` no lockfile da PR. A correção é dependência transitiva; manter auditoria de runtime em CI e não rebaixar a versão.
+
+**Rollback sugerido:** manter a tabela `AuthAttempt` e índice durante rollback enquanto qualquer instância nova operar; definir flag `AUTH_ALLOW_REGISTRATION` como desabilitada e restringir tráfego público antes de voltar à versão anterior, pois ela perderia o orçamento compartilhado. Reverter somente o código e variáveis da aplicação, sem apagar tentativas, usuários ou sessões existentes. Restaurar o esquema somente por migração posterior revisada, fora da janela de rollback.
+
+**Revisor independente necessário:** colaborador humano com permissão confirmada no GitHub, diferente de `thiagocanali`, precisa aprovar SQL/RLS/Prisma, testes de rate limit sob concorrência, isolamento com contas sintéticas e estratégia de migração/backups. A busca histórica de reviews não confirmou nenhum humano elegível; a conta `v0` possui apenas permissão read e não é substituto de um revisor autorizado. Nenhum pedido de review foi enviado a contas sem permissão, e nenhuma alteração de produção foi realizada.
