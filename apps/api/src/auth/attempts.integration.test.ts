@@ -30,6 +30,20 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("PostgreSQL authentication budge
   expect(results.every(r=>r.retryAfter>0 && r.retryAfter<=900)).toBe(true);
   expect((await first.authAttempt.findUniqueOrThrow({where:{key}})).attempts).toBe(11);
  });
+ it("keeps the denial window fixed instead of extending it on repeated rejected attempts", async () => {
+  const {key}=account();
+  const until=new Date(Date.now()+120_000);
+  await first.authAttempt.create({data:{key,attempts:10,expiresAt:until}});
+  const denied=await consumeAccountAttempt(first,key);
+  expect(denied.allowed).toBe(false);
+  const persisted=await second.authAttempt.findUniqueOrThrow({where:{key}});
+  expect(persisted.attempts).toBe(11);
+  expect(persisted.expiresAt).toEqual(until);
+  for(let i=0;i<3;i++) expect((await consumeAccountAttempt(second,key)).allowed).toBe(false);
+  const after=await first.authAttempt.findUniqueOrThrow({where:{key}});
+  expect(after.expiresAt).toEqual(until);
+  expect(after.attempts).toBe(11);
+ });
  it("resets an expired window and keeps other accounts independent", async () => {
   const {key}=account();const other=account();
   await first.authAttempt.create({data:{key,attempts:11,expiresAt:new Date(0)}});
