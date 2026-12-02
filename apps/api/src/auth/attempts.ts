@@ -12,7 +12,9 @@ export function accountAttemptKey(email: unknown): string | null {
  return createHash("sha256").update(`taskdesk:auth:${normalized}`).digest("hex");
 }
 
-/** One atomic upsert shares the budget across clients, routers and processes.\n * Denial does not extend the window: repeated invalid attempts may temporarily\n * lock out a victim account, but cannot turn a 15-minute window into an indefinite ban. */
+/** One atomic upsert shares the budget across clients, routers and processes.
+ * Denial does not extend the window: repeated invalid attempts may temporarily
+ * lock out a victim account, but cannot turn a 15-minute window into an indefinite ban. */
 export async function consumeAccountAttempt(prisma: PrismaClient, key: string): Promise<AttemptDecision> {
  const [decision] = await prisma.$queryRaw<AttemptDecision[]>`
   INSERT INTO "AuthAttempt" ("key", "attempts", "expiresAt")
