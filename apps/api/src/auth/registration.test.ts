@@ -23,10 +23,20 @@ describe("registration policy", () => {
    const response=await request(app).post("/register").send({email:"user@example.test",password:"long-example-password"});
    expect(response.status).toBe(403);
   }
-  const limited=await request(app).post("/register").send({email:"user@example.test",password:"long-example-password"});
+  const limited=await request(app).post("/REGISTER/").send({email:"user@example.test",password:"long-example-password"});
   expect(limited.status).toBe(429);
   expect(Number(limited.headers["retry-after"])).toBeGreaterThan(0);
   expect(create).not.toHaveBeenCalled();
+  expect((await request(app).post("/logout")).status).toBe(204);
+ });
+ it.each(["/LOGIN/", "/REGISTER/"])("applies the account limiter on %s",async path => {
+  const queryRaw = vi.fn().mockResolvedValue([{allowed:false,retryAfter:120}]);
+  const prisma = {$queryRaw:queryRaw} as unknown as PrismaClient;
+  const app = express().use(express.json()).use(createAuthRouter(prisma,{allowRegistration:true}));
+  const response = await request(app).post(path).send({email:"user@example.test",password:"long-example-password"});
+  expect(response.status).toBe(429);
+  expect(response.headers["retry-after"]).toBe("120");
+  expect(queryRaw).toHaveBeenCalledOnce();
  });
  it("allows registration only after the operator opts in",async () => {
   vi.stubEnv("AUTH_ALLOW_REGISTRATION","true");
