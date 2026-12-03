@@ -1,18 +1,19 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import type { PrismaClient } from "@prisma/client";
 import { InvalidCredentials, normalizeEmail, registerUser, signInUser } from "./credentials.js";
 import { revokeSession, verifySession } from "./sessions.js";
+import { accountAttemptKey, consumeAccountAttempt } from "./attempts.js";
 
 const WINDOW_MS=15*60*1000;
 const MAX_ATTEMPTS=10;
 const MAX_BUCKETS=10000;
 
-export function createAuthRouter(prisma: PrismaClient) {
+export function createAuthRouter(prisma: PrismaClient, options = {
+ allowRegistration: process.env.AUTH_ALLOW_REGISTRATION === "true",
+}) {
  const router=Router();
  const attempts=new Map<string,{count:number,until:number}>();
- router.use((request,response,next)=>{
-  // Logout must remain available even after a client exhausts its sign-in budget.
-  if (request.method!=="POST" || (request.path!=="/login" && request.path!=="/register")) return next();
+ const limitClientAttempts: RequestHandler = (request,response,next) => {
   const now=Date.now();
   if (attempts.size>=MAX_BUCKETS) for(const [key,value] of attempts) if(value.until<=now) attempts.delete(key);
   const key=request.ip ?? "unknown";
@@ -28,8 +29,29 @@ export function createAuthRouter(prisma: PrismaClient) {
   }
   attempts.set(key,{count:(previous && previous.until>now ? previous.count:0)+1,until:previous && previous.until>now?previous.until:now+WINDOW_MS});
   next();
- });
- router.post("/register",async(request,response)=>{
+ };
+ const limitAccountAttempts: RequestHandler = async (request,response,next) => {
+  const key = accountAttemptKey(request.body?.email);
+  if (!key) return next(); // Invalid identifiers remain subject to the local request cap.
+  try {
+   const decision = await consumeAccountAttempt(prisma,key);
+   if (!decision.allowed) {
+    response.setHeader("Retry-After",String(decision.retryAfter));
+    response.status(429).json({error:"Muitas tentativas. Tente novamente mais tarde."});return;
+   }
+  } catch {
+   // A missing migration/store outage must never bypass the shared budget.
+   response.status(503).json({error:"O acesso está temporariamente indisponível."});return;
+  }
+  next();
+ };
+ const requireRegistrationEnabled: RequestHandler = (_request,response,next) => {
+  if (!options.allowRegistration) {
+   response.status(403).json({error:"O cadastro de contas está indisponível."});return;
+  }
+  next();
+ };
+ router.post("/register",limitClientAttempts,requireRegistrationEnabled,limitAccountAttempts,async(request,response)=>{
   const {email,password}=request.body ?? {};
   if(typeof email!=="string" || typeof password!=="string"){
    response.status(400).json({error:"Dados inválidos."});return;
@@ -45,7 +67,7 @@ export function createAuthRouter(prisma: PrismaClient) {
    throw error;
   }
  });
- router.post("/login",async(request,response)=>{
+ router.post("/login",limitClientAttempts,limitAccountAttempts,async(request,response)=>{
   const {email,password}=request.body ?? {};
   if(typeof email!=="string" || typeof password!=="string" || normalizeEmail(email).length>320){
    response.status(401).json({error:"Credenciais inválidas."});return;
