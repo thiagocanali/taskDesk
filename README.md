@@ -1,20 +1,32 @@
 # taskDesk
 
-Plataforma pessoal de organização de tarefas a partir de mensagens acionáveis, sem transformar todo e-mail em chamado.
+Organização pessoal de tarefas com prioridades, prazos, histórico de alterações e acesso por usuário.
 
-**Status atual:** CRUD, histórico e isolamento por usuário implementados, com login por Supabase Auth. A ativação hospedada depende de um projeto Supabase dedicado e das variáveis de ambiente. Gmail e Microsoft 365 ainda não estão conectados.
+**Vue 3 · TypeScript · Node.js · Express · Prisma · PostgreSQL**
 
-## Stack
-- Web: Vue 3, Vite, TypeScript e CSS puro.
-- API: Node.js, Express, TypeScript e Zod.
-- Banco: PostgreSQL 16 e Prisma 7.
-- Testes: Vitest e Supertest.
+## Estado da entrega
 
-## Requisitos
-Node.js 22.12+, npm 10+ e Docker Engine com Docker Compose para PostgreSQL local.
+Projeto de portfólio em desenvolvimento. A `main` contém o fluxo de tarefas e os modos de autenticação Supabase e independente da aplicação. A ativação hospedada ainda depende de configuração e homologação; este repositório não apresenta uma demonstração pública funcional verificada.
+
+O endurecimento adicional de autenticação está em revisão na [PR #24](https://github.com/thiagocanali/taskDesk/pull/24). Diagnóstico de requisições e ciclo de vida do transporte estão na [PR #25](https://github.com/thiagocanali/taskDesk/pull/25), dependente da #24. Código nessas PRs não deve ser confundido com entrega integrada à `main`.
+
+Gmail, Microsoft 365 e classificação por IA não estão conectados. O fluxo manual funciona sem caixa de e-mail.
+
+## O que o código demonstra
+
+- CRUD de tarefas, filtros, busca, ordenação, paginação e resumos por usuário.
+- Histórico de criação e mudanças de campos.
+- Consultas e operações delimitadas pelo proprietário autenticado.
+- Atualização e histórico na mesma transação, com repetição limitada em conflitos de serialização.
+- Testes de acesso entre usuários, rollback e atualizações concorrentes.
+
+**Pontos para revisão:** [repositório de tarefas](apps/api/src/tasks/prisma-task.repository.ts), [testes PostgreSQL/API](apps/api/src/tasks/prisma-task.repository.integration.test.ts) e [autenticação](apps/api/src/auth/authentication.ts).
 
 ## Executar localmente
-```bash
+
+Requer Node.js 22.12+, npm 10+ e Docker Compose para PostgreSQL local.
+
+```sh
 npm install
 cp .env.example .env
 docker compose up -d postgres
@@ -23,31 +35,45 @@ npm run db:migrate
 npm run dev
 ```
 
+No PowerShell, use `Copy-Item .env.example .env` no lugar de `cp`, se necessário. Use somente o banco local indicado no exemplo ao executar migrations de desenvolvimento.
+
 - Frontend: http://localhost:5173
 - API: http://127.0.0.1:3000
-- Health check: http://127.0.0.1:3000/health
+- Liveness: http://127.0.0.1:3000/health
 
-## Comandos
-```bash
+O exemplo seleciona `NODE_ENV=development`, `AUTH_MODE=local` e `VITE_AUTH_MODE=local`: identidade fixa para desenvolvimento, restrita a loopback. Nunca exponha esse modo na rede ou na Vercel.
+
+O modo `AUTH_MODE=neon` usa autenticação gerenciada pela própria aplicação; o nome não significa uso do produto Neon Auth. A configuração hospedada e o plano de transição estão na documentação abaixo.
+
+## Validação
+
+```sh
 npm run typecheck
 npm test
 npm run build
-npm run db:studio
 ```
 
-## API de tarefas
-- `GET /api/v1/tasks` — listar, com filtros opcionais `status` e `priority`.
-- `POST /api/v1/tasks` — criar.
-- `GET /api/v1/tasks/:id` — consultar.
-- `PATCH /api/v1/tasks/:id` — atualizar.
-- `DELETE /api/v1/tasks/:id` — excluir explicitamente.
+Vitest e Supertest cobrem lógica e contratos da API. Testes de persistência exigem `TEST_DATABASE_URL` em PostgreSQL descartável, com migrations aplicadas; sem a variável, essas suites podem ser ignoradas. Uma execução sem banco não comprova persistência.
+
+Consulte a [CI](https://github.com/thiagocanali/taskDesk/actions) no SHA e na branch relevantes. CI aprovada não substitui homologação hospedada.
+
+## API
+
+| Operação | Endpoint |
+| --- | --- |
+| Listar e filtrar | `GET /api/v1/tasks` |
+| Criar | `POST /api/v1/tasks` |
+| Consultar | `GET /api/v1/tasks/:id` |
+| Atualizar | `PATCH /api/v1/tasks/:id` |
+| Excluir | `DELETE /api/v1/tasks/:id` |
 
 Status: `NEW`, `IN_PROGRESS`, `WAITING`, `COMPLETED`.
 Prioridades: `LOW`, `NORMAL`, `HIGH`, `URGENT`.
 
-## Segurança e escopo
-O modo local usa uma identidade fixa e só funciona com `NODE_ENV=development`, `AUTH_MODE=local` e API em loopback. Nunca exponha esse modo na rede. Em produção, a API valida tokens com Supabase Auth e restringe tarefas e histórico ao usuário autenticado. A configuração de deploy está em [deployment](docs/DEPLOYMENT.md). Integrações de e-mail permanecem desativadas.
+## Documentação
 
-Consulte [AGENTS.md](AGENTS.md), [arquitetura](docs/ARCHITECTURE.md), [segurança](docs/SECURITY.md) e [roadmap](docs/ROADMAP.md).
+[Arquitetura](docs/ARCHITECTURE.md) · [Segurança](docs/SECURITY.md) · [Autenticação e migração](docs/AUTH_MIGRATION_STATUS.md) · [Deploy](docs/DEPLOYMENT.md) · [Roadmap](docs/ROADMAP.md) · [Revisão técnica](docs/ENGINEERING_REVIEW.md) · [Contribuição](AGENTS.md)
 
-A revisão técnica e as próximas prioridades estão em [engineering review](docs/ENGINEERING_REVIEW.md). Testes de persistência PostgreSQL são habilitados por `TEST_DATABASE_URL`, apenas em um banco descartável com as migrations aplicadas.
+---
+
+Projeto de Thiago Canali · [LinkedIn](https://www.linkedin.com/in/thiagocanali/)
