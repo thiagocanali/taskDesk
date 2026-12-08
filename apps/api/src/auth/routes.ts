@@ -46,7 +46,7 @@ export function createAuthRouter(prisma: PrismaClient, options = {
   next();
  };
  const requireRegistrationEnabled: RequestHandler = (_request,response,next) => {
-  if (!options.allowRegistration) {
+  if (options.allowRegistration !== true) {
    response.status(403).json({error:"O cadastro de contas está indisponível."});return;
   }
   next();

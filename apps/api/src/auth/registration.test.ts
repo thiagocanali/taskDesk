@@ -15,6 +15,16 @@ describe("registration policy", () => {
   expect(response.status).toBe(403);
   expect(create).not.toHaveBeenCalled();
  });
+ it.each(["true",1,{},null,undefined])("rejects truthy non-boolean registration options (%s)",async value => {
+  const create=vi.fn();
+  const budget=vi.fn();
+  const prisma={authUser:{create},$queryRaw:budget} as unknown as PrismaClient;
+  const app=express().use(express.json()).use(createAuthRouter(prisma,{allowRegistration:value as boolean}));
+  const response=await request(app).post("/register").send({email:"user@example.test",password:"long-example-password"});
+  expect(response.status).toBe(403);
+  expect(create).not.toHaveBeenCalled();
+  expect(budget).not.toHaveBeenCalled();
+ });
  it("limits repeated disabled registration attempts without touching the database",async () => {
   const create = vi.fn();
   const prisma = {authUser:{create}} as unknown as PrismaClient;
