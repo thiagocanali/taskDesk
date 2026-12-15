@@ -8,7 +8,7 @@ Organização pessoal de tarefas com prioridades, prazos, histórico de alteraç
 
 Projeto de portfólio em desenvolvimento. A `main` contém o fluxo de tarefas e os modos de autenticação Supabase e independente da aplicação. A ativação hospedada ainda depende de configuração e homologação; este repositório não apresenta uma demonstração pública funcional verificada.
 
-O endurecimento adicional de autenticação está em revisão na [PR #24](https://github.com/thiagocanali/taskDesk/pull/24). Diagnóstico de requisições e ciclo de vida do transporte estão na [PR #25](https://github.com/thiagocanali/taskDesk/pull/25), dependente da #24. Código nessas PRs não deve ser confundido com entrega integrada à `main`.
+O endurecimento adicional de autenticação foi integrado à `main` pela [PR #24](https://github.com/thiagocanali/taskDesk/pull/24). O diagnóstico de requisições e o ciclo de vida do transporte foram integrados pela [PR #25](https://github.com/thiagocanali/taskDesk/pull/25). Essas integrações não significam que a ativação hospedada ou o cutover de produção tenham sido concluídos.
 
 Gmail, Microsoft 365 e classificação por IA não estão conectados. O fluxo manual funciona sem caixa de e-mail.
 
