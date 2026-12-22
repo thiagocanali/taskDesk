@@ -69,3 +69,22 @@ Reference: https://github.com/advisories/GHSA-7589-6fvf-x4pw . This removes the
 affected dependency version; no claim is made that the application's HTTP routes
 were proven exploitable through Prisma configuration parsing. Revalidate Prisma
 generation, migrations, typecheck, tests and builds on dependency upgrades.
+
+# mysql2 transitive security override — 2026-12-22
+
+The production audit reported GHSA-f763-mv98-7rv9 (`mysql2 <= 3.24.6`, SQL
+injection under `NO_BACKSLASH_ESCAPES`) through the Prisma CLI's pinned
+`mysql2@3.24.4` dependency. The project runs PostgreSQL and does not use the
+MySQL driver, but the vulnerable version is still installed (Prisma is marked
+`devOptional` because `@prisma/client` has an optional peer, so `npm audit
+--omit=dev` evaluates it).
+
+The root manifest now overrides `mysql2` to `3.27.0`, which replaces
+`named-placeholders` with `sql-escaper@1.10.x`; the lockfile records only that
+mysql2/sql-escaper subtree change. The Prisma CLI manifest still declares
+`3.24.4`, so the lockfile was updated from a clean npm resolution with the same
+override rather than by hand-picking integrity values. Revalidate Prisma
+generation, migrations, typecheck, tests and builds whenever Prisma or this
+override changes. Keep the override until Prisma ships a release that depends
+on a patched mysql2 (8.0.0-rc.45 depends on 3.26.1 but is still a release
+candidate and is not selected).
