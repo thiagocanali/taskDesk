@@ -1,5 +1,7 @@
 import { config } from "dotenv";
-config({path:new URL("../../../.env",import.meta.url)});
+for (const file of [".env.development.local", ".env.local", ".env.development", ".env"]) {
+  config({ path: new URL(`../../../${file}`, import.meta.url) });
+}
 import { createApp } from "./app.js";
 
 const port = Number(process.env.API_PORT ?? 3000);

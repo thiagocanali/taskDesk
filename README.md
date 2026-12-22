@@ -2,11 +2,11 @@
 
 Plataforma pessoal de organização de tarefas a partir de mensagens acionáveis, sem transformar todo e-mail em chamado.
 
-**Status atual:** CRUD, histórico e isolamento por usuário implementados. O código suporta Supabase Auth e autenticação própria opcional (`AUTH_MODE=neon`); esse nome não comprova a existência de um banco Neon conectado. A ativação hospedada depende da escolha do provedor, banco dedicado, migrations e configuração validada. Gmail e Microsoft 365 ainda não estão conectados.
+**Status atual:** CRUD, histórico e isolamento por usuário implementados. A autenticação própria da aplicação (`AUTH_MODE=neon`) está configurada no projeto Vercel `task-desk` sobre o PostgreSQL do Neon (integração conectada e as quatro migrations Prisma aplicadas) em Development, Preview e Production. O modo Supabase Auth continua no código como alternativa, mas o projeto Supabase está inativo. Gmail e Microsoft 365 ainda não estão conectados.
 
 ## Estado da entrega
 
-Projeto de portfólio em desenvolvimento. A `main` contém o fluxo de tarefas e os modos de autenticação Supabase e independente da aplicação. As PRs [#24](https://github.com/thiagocanali/taskDesk/pull/24) (endurecimento de autenticação) e [#25](https://github.com/thiagocanali/taskDesk/pull/25) (diagnóstico de requisições e ciclo de vida do transporte) foram integradas. Isso não comprova ativação hospedada, migração de identidade, cutover ou publicação pública funcional.
+Projeto de portfólio em desenvolvimento. A `main` contém o fluxo de tarefas e os modos de autenticação Supabase e independente da aplicação. As PRs [#24](https://github.com/thiagocanali/taskDesk/pull/24) (endurecimento de autenticação) e [#25](https://github.com/thiagocanali/taskDesk/pull/25) (diagnóstico de requisições e ciclo de vida do transporte) foram integradas. Em 22/12/2026 o ambiente hospedado foi configurado para a autenticação própria no Neon; a validação em um deployment publicado ainda precisa ser repetida após a integração das correções de login/cadastro.
 
 Gmail, Microsoft 365 e classificação por IA ainda não estão conectados. O fluxo manual funciona sem caixa de e-mail.
 
@@ -53,9 +53,9 @@ Status: `NEW`, `IN_PROGRESS`, `WAITING`, `COMPLETED`.
 Prioridades: `LOW`, `NORMAL`, `HIGH`, `URGENT`.
 
 ## Segurança e escopo
-O modo local usa uma identidade fixa e só funciona com `NODE_ENV=development`, `AUTH_MODE=local` e API em loopback. Nunca exponha esse modo na rede. Em produção, a API valida tokens com Supabase Auth e restringe tarefas e histórico ao usuário autenticado. A configuração de deploy está em [deployment](docs/DEPLOYMENT.md). Integrações de e-mail permanecem desativadas.
+O modo local usa uma identidade fixa e só funciona com `NODE_ENV=development`, `AUTH_MODE=local` e API em loopback. Nunca exponha esse modo na rede. Nos ambientes hospedados configurados, a API valida a sessão opaca da autenticação própria (`AUTH_MODE=neon`) e restringe tarefas e histórico ao usuário autenticado; o modo Supabase permanece suportado. A configuração de deploy está em [deployment](docs/DEPLOYMENT.md). Integrações de e-mail permanecem desativadas.
 
-O modo `AUTH_MODE=neon` refere-se à autenticação própria da aplicação, não ao produto Neon Auth. A ativação hospedada depende de provedor, banco, migrations e homologação explícitos. A aprovação da CI não substitui a revisão de segurança e o teste de isolamento entre contas.
+O modo `AUTH_MODE=neon` refere-se à autenticação própria da aplicação, não ao produto Neon Auth. As migrations Prisma (`init`, `task_ownership`, `independent_auth`, `shared_auth_attempts`) foram aplicadas ao banco Neon configurado em `DATABASE_URL`. O cadastro público é controlado por `AUTH_ALLOW_REGISTRATION` no servidor e `VITE_AUTH_ALLOW_REGISTRATION` no build do cliente. A aprovação da CI não substitui a revisão de segurança e o teste de isolamento entre contas.
 
 ## Revisão técnica
 - [Repositório de tarefas](apps/api/src/tasks/prisma-task.repository.ts)

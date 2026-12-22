@@ -37,6 +37,8 @@ describe("account access",()=>{
  it("shows generic login failures and removes private views on session expiry",async()=>{
   mocks.signInWithPassword.mockResolvedValue({error:new Error("sensitive provider details")});
   const wrapper=mount(App);await flushPromises();
+  await wrapper.find("#login-email").setValue("person@example.test");
+  await wrapper.find("#login-password").setValue("test-password");
   await wrapper.find("form").trigger("submit");await flushPromises();
   expect(wrapper.text()).toContain("Não foi possível entrar.");
   expect(wrapper.text()).not.toContain("sensitive provider details");

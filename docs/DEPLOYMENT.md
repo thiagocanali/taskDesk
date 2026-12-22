@@ -17,6 +17,50 @@ Do not expose a second unauthenticated API deployment.
 
 ## Hosted configuration
 
+### Current hosted configuration (2026-12-22)
+
+The Vercel project `task-desk` now runs the application's own authentication on
+Neon in Development, Preview and Production:
+
+| Variable | Value | Environments |
+| --- | --- | --- |
+| `DATABASE_URL` / `DATABASE_URL_UNPOOLED` | Neon primary branch (`main`) — Production data | All (injected by the Neon integration) |
+| `DATABASE_URL_PREVIEW` / `DATABASE_URL_UNPOOLED_PREVIEW` | Neon branch `preview` (Vercel Secret) | Preview |
+| `DATABASE_URL_DEVELOPMENT` / `DATABASE_URL_UNPOOLED_DEVELOPMENT` | Neon branch `development` (Vercel Secret) | Development |
+| `AUTH_MODE` | `neon` | All |
+| `VITE_AUTH_MODE` | `neon` | All |
+| `AUTH_ALLOW_REGISTRATION` | `true` | All |
+| `VITE_AUTH_ALLOW_REGISTRATION` | `true` | All |
+
+**Environment data isolation (2026-12-22):** the Neon integration still injects
+one primary-branch `DATABASE_URL` into every Vercel environment, so the
+application resolves its own URL in `apps/api/src/database/database-url.ts`:
+
+- `VERCEL_ENV=production` always uses `DATABASE_URL` and ignores every branch
+  variable. Non-Vercel production (`NODE_ENV=production`) behaves the same.
+- `VERCEL_ENV=preview` prefers `DATABASE_URL_PREVIEW`.
+- `VERCEL_ENV=development`, local servers and tests prefer
+  `DATABASE_URL_DEVELOPMENT`. This is why `.env.development.local` in local
+  checkouts contains the development-branch variable alongside the integration
+  URL; do not use the primary branch for local data.
+- If a branch variable is absent or blank, resolution falls back to
+  `DATABASE_URL`. Fresh clones and CI (single `DATABASE_URL`) keep working.
+
+Prisma migrations resolve the direct connection with the same precedence
+(`DATABASE_URL_UNPOOLED_PREVIEW` / `DATABASE_URL_UNPOOLED_DEVELOPMENT`) or the
+explicit `MIGRATE_DATABASE_URL` override, which is the only supported way to
+target Production deliberately. Each Neon branch carries its own schema and
+data; a new migration must be applied to `development`, `preview` and, after
+approval, Production. `AUTH_MODE=neon` is the application's own email/password
+authentication, not Neon Auth. The legacy `SUPABASE_URL`,
+`SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_URL` and
+`VITE_SUPABASE_PUBLISHABLE_KEY` variables are still present in Production for
+rollback; the Supabase project is inactive. The published deployment still
+needs validation with synthetic accounts after the login/registration fixes are
+merged.
+
+### Supabase mode (legacy alternative)
+
 The configuration below describes Supabase mode. The alternative application
 authentication mode requires `AUTH_MODE=neon` on the server and
 `VITE_AUTH_MODE=neon` at client build time, plus DATABASE_URL and all committed

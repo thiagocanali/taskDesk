@@ -24,6 +24,8 @@ describe("createApp",()=>{
   const response=await request(createApp({authenticate:async()=>({id:"test-user"}),taskRepository:createRepository()})).get("/health");
   expect(response.status).toBe(200);
   expect(response.headers["x-content-type-options"]).toBe("nosniff");
+  expect(response.headers["referrer-policy"]).toBe("no-referrer");
+  expect(response.headers["x-frame-options"]).toBe("DENY");
   expect(response.headers["cache-control"]).toBe("no-store");
   expect(response.headers["x-powered-by"]).toBeUndefined();
  });
