@@ -1,7 +1,9 @@
 import { config } from "dotenv";
 import { defineConfig } from "prisma/config";
 
-config({ path: new URL("../../.env", import.meta.url) });
+for (const file of [".env.development.local", ".env.local", ".env.development", ".env"]) {
+  config({ path: new URL(`../../${file}`, import.meta.url) });
+}
 
 export default defineConfig({
   schema: "prisma/schema.prisma",

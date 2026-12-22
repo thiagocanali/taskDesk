@@ -30,7 +30,7 @@
 - [x] Implement Supabase Auth login, verified Bearer tokens and per-user ownership on all task/history operations.
 - [x] Quarantine legacy ownerless tasks and deny direct Data API reads with RLS.
 - [x] Prepare same-origin Vercel Function routing for the API.
-- [ ] Activate and validate the approved hosted environment with synthetic accounts. Supabase taskDesk exists but is inactive; Neon exists without the application schema.
+- [ ] Activate and validate the approved hosted environment with synthetic accounts. Supabase taskDesk exists but is inactive; Neon received the application schema and `AUTH_MODE=neon` on 22/12/2026, but a published deployment has not yet been validated.
 - [ ] Add backups and monitoring.
 
 ## Phase 3 — Email providers
@@ -65,11 +65,11 @@ This is implemented source behavior, not evidence of a functioning hosted databa
 
 - [x] Merge additive AuthUser/AuthSession migration and revocable opaque sessions (PR #19).
 - [x] Implement scrypt credentials, optional HTTP auth and Vue session restoration/logout.
-- [ ] Integrate reviewed PR #24: closed registration, login hardening and local logout safety.
+- [x] Integrate reviewed PR #24: closed registration, login hardening and local logout safety.
 - [ ] Enforce distributed/platform throttling with a reviewed trusted-IP boundary.
 - [ ] Implement email ownership verification, recovery and session-retention operations.
-- [ ] Apply migrations only to an approved isolated hosted target; validate two-user CRUD and logout.
-- [ ] Approve identity/ownership transition before changing production or retiring Supabase.
+- [~] Migrations applied to the Neon database and public registration enabled on 22/12/2026 (see AUTH_MIGRATION_STATUS.md); two-user hosted validation on a published deployment remains pending, and Development/Preview/Production share one database.
+- [~] Production switched from inactive Supabase to `AUTH_MODE=neon` on 22/12/2026 with rollback variables preserved; retiring Supabase and final identity sign-off remain pending.
 
 See AUTH_MIGRATION_STATUS.md for checked commits, infrastructure evidence and
 remaining blockers. A passing CI run or READY deployment is not a hosted cutover.

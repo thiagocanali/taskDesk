@@ -24,6 +24,7 @@ export function createApp(options: AppOptions = {}) {
     options.taskRepository ?? new PrismaTaskRepository(prisma ??= createPrismaClient(), userId));
 
   app.disable("x-powered-by");
+  if (process.env.VERCEL) app.set("trust proxy", 1);
   app.use(requestObservability(options.requestLogger));
   app.use((_request, response, next) => {
     response.setHeader("X-Content-Type-Options", "nosniff");

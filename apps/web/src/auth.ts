@@ -8,9 +8,9 @@ const neonTokenKey = "taskdesk:neon-token";
 const apiBase = import.meta.env.VITE_API_BASE_URL ?? "";
 export function neonToken() { return window.sessionStorage.getItem(neonTokenKey); }
 export function clearNeonSession() { window.sessionStorage.removeItem(neonTokenKey); }
-class AuthRequestError extends Error {
+export class AuthRequestError extends Error {
  constructor(readonly status:number) {
-  super(status===429?"Muitas tentativas. Aguarde e tente novamente.":"Não foi possível autenticar.");
+  super("Não foi possível autenticar.");
  }
 }
 export async function neonRequest<T>(path: string, options?: RequestInit): Promise<T> {

@@ -1,15 +1,21 @@
-> Current status: see AUTH_MIGRATION_STATUS.md (reviewed 2026-11-21).
-> The implementation inventory below reflects the verified source; historical
-> migration plans must not be mistaken for a completed hosted cutover.
+> Current status: see the "Ativação no Neon" section of AUTH_MIGRATION_STATUS.md
+> (2026-12-22). The Neon integration is connected to Vercel project `task-desk`,
+> all four Prisma migrations are applied and `AUTH_MODE=neon` is configured in
+> Development, Preview and Production. The inventory below still describes the
+> pre-cutover audit; historical migration plans are not deployment evidence.
 
 # Neon migration — taskDesk
 
 ## Current state
 
-Neon project `taskdesk` (`polished-voice-01104596`) exists in
-`aws-sa-east-1`, PostgreSQL 17, with an independent default `main` branch.
-The existing Supabase project remains unchanged; no production cutover has
-been performed. Do not assume that Neon schema or authentication is ready.
+Updated 2026-12-22: the Neon integration connected through the Vercel project
+provides `DATABASE_URL` and `DATABASE_URL_UNPOOLED`; the committed Prisma
+migrations were applied to that database and the application runs in
+`AUTH_MODE=neon` in Development, Preview and Production. The existing Supabase
+project is unchanged and inactive, and its Vercel variables remain for rollback.
+The original audit below (2026-11-21) is kept for history: Neon project
+`taskdesk` (`polished-voice-01104596`) exists in `aws-sa-east-1`, PostgreSQL 17,
+with an independent default `main` branch.
 
 ## Dependency inventory (audited on main)
 
@@ -48,12 +54,15 @@ been performed. Do not assume that Neon schema or authentication is ready.
 7. Cut over Vercel only with explicit production deployment authorization;
    avoid intermediate previews and do not interpret READY as a health check.
 
-## Blockers
+## Blockers (historical audit of 2026-11-21; superseded by 2026-12-22 update)
 
-- Hosted Neon schema has not yet been migrated with Prisma migration history.
-- Supabase remains selected in production. Independent auth and tests are implemented in main; PR #24 hardening is pending integration and public-release gates remain.
-- Production Vercel environment has not been changed. Do not publish a cutover
-  until migrations, authentication and API integration are validated.
+- ~~Hosted Neon schema has not yet been migrated with Prisma migration history.~~ Applied on 2026-12-22.
+- ~~Supabase remains selected in production.~~ Production now selects `AUTH_MODE=neon`; PR #24 hardening is merged in main.
+- ~~Production Vercel environment has not been changed.~~ Configured on 2026-12-22.
+- Remaining: validate the published Vercel deployment with synthetic accounts,
+  isolate preview/development from the production database, and complete the
+  public-release gates (distributed throttling boundary, email verification and
+  recovery, independent security review) listed in AUTH_MIGRATION_STATUS.md.
 
 ## Rollback
 

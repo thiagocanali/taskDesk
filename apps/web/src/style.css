@@ -218,5 +218,11 @@ h1 { margin-bottom: 7px; font-size: 30px; line-height: 1.2; font-weight: 800; le
 .auth-card { width: min(100%, 440px); background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 32px; }
 .auth-card h1 { margin-top: 0; }
 .auth-card form { display: grid; gap: 12px; }
-.auth-card input { width: 100%; box-sizing: border-box; }
+.auth-card input { width: 100%; box-sizing: border-box; min-height: 40px; padding: 9px 11px; border: 1px solid #d8deea; border-radius: 7px; background: #fff; color: #30394b; font: inherit; font-size: 13px; }
+.auth-card input:focus { border-color: #7180e0; }
+.auth-card input[aria-invalid="true"] { border-color: #d99b91; }
+.auth-card input:disabled { background: #f8f9fc; color: #7e899d; }
+.field-hint { margin: -4px 0 0; color: #667289; font-size: 12px; line-height: 1.45; }
+.field-error { margin: -4px 0 0; color: #8f433a; font-size: 12px; line-height: 1.45; }
 .account-bar { display: flex; justify-content: flex-end; align-items: center; gap: 16px; padding: 8px 24px; background: #fff; border-bottom: 1px solid #e2e8f0; }
+.account-notice { color: #397b57; font-size: 12px; font-weight: 650; }

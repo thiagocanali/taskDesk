@@ -17,6 +17,31 @@ Do not expose a second unauthenticated API deployment.
 
 ## Hosted configuration
 
+### Current hosted configuration (2026-12-22)
+
+The Vercel project `task-desk` now runs the application's own authentication on
+Neon in Development, Preview and Production:
+
+| Variable | Value | Environments |
+| --- | --- | --- |
+| `DATABASE_URL` / `DATABASE_URL_UNPOOLED` | Injected by the connected Neon integration | All |
+| `AUTH_MODE` | `neon` | All |
+| `VITE_AUTH_MODE` | `neon` | All |
+| `AUTH_ALLOW_REGISTRATION` | `true` | All |
+| `VITE_AUTH_ALLOW_REGISTRATION` | `true` | All |
+
+All four committed Prisma migrations are applied to that Neon database.
+`AUTH_MODE=neon` is the application's own email/password authentication, not
+Neon Auth. Public registration is enabled in Production, there is no email
+verification or password recovery, and all three environments share the same
+database. The legacy `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`,
+`VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` variables are still
+present in Production for rollback; the Supabase project is inactive. The
+published deployment still needs validation with synthetic accounts after the
+login/registration fixes are merged.
+
+### Supabase mode (legacy alternative)
+
 The configuration below describes Supabase mode. The alternative application
 authentication mode requires `AUTH_MODE=neon` on the server and
 `VITE_AUTH_MODE=neon` at client build time, plus DATABASE_URL and all committed

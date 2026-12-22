@@ -116,6 +116,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Prisma task persistence", () =>
   const role=`taskdesk_test_${randomUUID().replaceAll("-","")}`;
   await prisma.$executeRawUnsafe(`CREATE ROLE "${role}" NOLOGIN`);
   try {
+   await prisma.$executeRawUnsafe(`GRANT "${role}" TO CURRENT_USER`);
    await prisma.$executeRawUnsafe(`GRANT USAGE ON SCHEMA public TO "${role}"`);
    await prisma.$executeRawUnsafe(`GRANT SELECT ON "Task", "TaskActivity", "_prisma_migrations" TO "${role}"`);
    await prisma.$transaction(async tx=>{
@@ -125,8 +126,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Prisma task persistence", () =>
     expect(await tx.$queryRaw`SELECT * FROM "_prisma_migrations"`).toEqual([]);
    });
   } finally {
-   await prisma.$executeRawUnsafe(`DROP OWNED BY "${role}"`);
-   await prisma.$executeRawUnsafe(`DROP ROLE "${role}"`);
+   await prisma.$executeRawUnsafe(`REVOKE ALL PRIVILEGES ON TABLE "Task", "TaskActivity", "_prisma_migrations" FROM "${role}"`);
+   await prisma.$executeRawUnsafe(`REVOKE USAGE ON SCHEMA public FROM "${role}"`);
+   await prisma.$executeRawUnsafe(`REVOKE "${role}" FROM CURRENT_USER`);
+   await prisma.$executeRawUnsafe(`DROP ROLE IF EXISTS "${role}"`);
   }
  });
 

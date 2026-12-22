@@ -33,6 +33,7 @@ describe("registration entry point", () => {
   await wrapper.get("form").trigger("submit");await flushPromises();
   expect(mocks.register).toHaveBeenCalledExactlyOnceWith("user@example.test","long-example-password");
   expect(mocks.login).toHaveBeenCalledOnce();
+  expect(wrapper.text()).toContain("Tarefas privadas");
   wrapper.unmount();
  });
 });
