@@ -118,6 +118,19 @@ describe("task endpoints",()=>{
   expect(invalidDate.status).toBe(400);
   expect(unexpectedQuery.status).toBe(400);
  });
+ it("ignores the platform-injected path parameter on Vercel",async()=>{
+  const previous=process.env.VERCEL;
+  process.env.VERCEL="1";
+  try {
+   const vApp=createApp({authenticate:async()=>({id:"test-user"}),taskRepository:new InMemoryTaskRepository()});
+   const list=await request(vApp).get("/api/v1/tasks?page=1&limit=25&sort=dueAsc&path=tasks");
+   expect(list.status).toBe(200);
+   expect(list.body.pagination).toEqual({page:1,limit:25,total:0,totalPages:0});
+   expect((await request(vApp).get("/api/v1/tasks?path=tasks&owner=someone")).status).toBe(400);
+  } finally {
+   if(previous===undefined)delete process.env.VERCEL;else process.env.VERCEL=previous;
+  }
+ });
 });
 
 describe("task validation contract",()=>{
