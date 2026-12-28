@@ -13,11 +13,18 @@ function getTaskId(request: Request): string {
   return Array.isArray(id) ? (id[0] ?? "") : id;
 }
 
+function getFilterQuery(request: Request): Record<string, unknown> {
+  const query: Record<string, unknown> = { ...request.query };
+  // Vercel rewrites to the /api/index function append an internal `path` parameter.
+  if (process.env.VERCEL) delete query.path;
+  return query;
+}
+
 export function createTasksRouter(repository: TaskRepository): Router {
   const router = Router();
 
   router.get("/", async (request: Request, response: Response) => {
-    const filters = taskFilterSchema.safeParse(request.query);
+    const filters = taskFilterSchema.safeParse(getFilterQuery(request));
     if (!filters.success) {
       response.status(400).json({
         error: "Filtros inválidos.",
