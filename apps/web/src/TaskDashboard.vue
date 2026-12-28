@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { apiRequest as request } from "./services/api";
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { dueDateInputToIso, dueState, dueStateLabel, formatDueDate } from "./task-dates";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 
 type TaskStatus = "NEW" | "IN_PROGRESS" | "WAITING" | "COMPLETED";
 type TaskPriority = "LOW" | "NORMAL" | "HIGH" | "URGENT";
@@ -48,8 +49,9 @@ const taskLoadFailed = ref(false);
 const retryLoadAvailable = ref(false);
 const apiConnected = ref<boolean | null>(null);
 const activeSection = ref<"overview" | "tasks">("overview");
-const activityLoadingTaskId = ref<string | null>(null);
+const activityLoading = ref<Record<string, boolean>>({});
 const activityErrors = ref<Record<string, string>>({});
+const confirmingDeleteId = ref<string | null>(null);
 const statusFilter = ref<"ALL" | TaskStatus>("ALL");
 const priorityFilter = ref<"ALL" | TaskPriority>("ALL");
 const searchDraft = ref("");
@@ -77,25 +79,12 @@ const priorityLabels: Record<TaskPriority, string> = {
 
 const visibleTasks = computed(() => tasks.value);
 
-function localDateKey(date: Date) {
-  const year = date.getUTCFullYear();
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(date.getUTCDate()).padStart(2, "0");
-  return year + "-" + month + "-" + day;
+function focusElement(id: string) {
+  document.getElementById(id)?.focus();
 }
 
-function dueState(task: Task): "overdue" | "soon" | null {
-  if (!task.dueAt || task.status === "COMPLETED") return null;
-  const dueDate = task.dueAt.slice(0, 10);
-  const today = new Date();
-  if (dueDate < localDateKey(today)) return "overdue";
-  const nextWeek = new Date(new Date(today).setUTCDate(today.getUTCDate() + 7));
-  return dueDate <= localDateKey(nextWeek) ? "soon" : null;
-}
-
-function dueStateLabel(task: Task) {
-  const state = dueState(task);
-  return state === "overdue" ? "Atrasada" : state === "soon" ? "Prazo próximo" : "";
+function summaryValue(value: number | undefined) {
+  return apiConnected.value === true && summary.value ? String(value ?? 0) : "—";
 }
 
 const overdueCount = computed(() => summary.value?.overdue ?? 0);
@@ -200,7 +189,7 @@ async function createTask() {
     title: form.value.title.trim(),
     description: form.value.description.trim() || undefined,
     priority: form.value.priority,
-    dueAt: form.value.dueAt ? new Date(`${form.value.dueAt}T12:00:00Z`).toISOString() : undefined,
+    dueAt: dueDateInputToIso(form.value.dueAt) ?? undefined,
   };
   try {
     await request<{ data: Task }>(taskUrl(), {
@@ -218,6 +207,7 @@ async function createTask() {
 }
 
 async function updateStatus(task: Task, status: TaskStatus) {
+  confirmingDeleteId.value = null;
   errorMessage.value = "";
   successMessage.value = "";
   retryLoadAvailable.value = false;
@@ -239,8 +229,8 @@ async function updateStatus(task: Task, status: TaskStatus) {
 }
 
 async function loadActivities(task: Task) {
-  if (activities.value[task.id] || activityLoadingTaskId.value === task.id) return;
-  activityLoadingTaskId.value = task.id;
+  if (activities.value[task.id] || activityLoading.value[task.id]) return;
+  activityLoading.value = { ...activityLoading.value, [task.id]: true };
   const nextErrors = { ...activityErrors.value };
   delete nextErrors[task.id];
   activityErrors.value = nextErrors;
@@ -253,7 +243,9 @@ async function loadActivities(task: Task) {
       [task.id]: error instanceof Error ? error.message : "Não foi possível carregar o histórico.",
     };
   } finally {
-    activityLoadingTaskId.value = null;
+    const nextLoading = { ...activityLoading.value };
+    delete nextLoading[task.id];
+    activityLoading.value = nextLoading;
   }
 }
 
@@ -278,6 +270,7 @@ function activityTypeLabel(type: string) {
 }
 
 function startEditing(task: Task) {
+  confirmingDeleteId.value = null;
   editingTaskId.value = task.id;
   editForm.value = {
     title: task.title,
@@ -285,10 +278,15 @@ function startEditing(task: Task) {
     priority: task.priority,
     dueAt: task.dueAt ? task.dueAt.slice(0, 10) : "",
   };
+  void nextTick(() => focusElement(`edit-title-${task.id}`));
 }
 
-function cancelEditing() {
+async function cancelEditing() {
+  const taskId = editingTaskId.value;
   editingTaskId.value = null;
+  if (!taskId) return;
+  await nextTick();
+  focusElement(`task-edit-${taskId}`);
 }
 
 async function saveTask(task: Task) {
@@ -302,9 +300,7 @@ async function saveTask(task: Task) {
       title: editForm.value.title.trim(),
       description: editForm.value.description.trim() || null,
       priority: editForm.value.priority,
-      dueAt: editForm.value.dueAt
-        ? new Date(`${editForm.value.dueAt}T12:00:00Z`).toISOString()
-        : null,
+      dueAt: dueDateInputToIso(editForm.value.dueAt),
     };
     await request<{ data: Task }>(taskUrl(`/tasks/${encodeURIComponent(task.id)}`), {
       method: "PATCH",
@@ -315,6 +311,8 @@ async function saveTask(task: Task) {
     if (expandedTaskId.value === task.id) expandedTaskId.value = null;
     editingTaskId.value = null;
     successMessage.value = "Tarefa atualizada.";
+    await nextTick();
+    focusElement(`task-edit-${task.id}`);
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : "Não foi possível salvar a tarefa.";
   } finally {
@@ -322,9 +320,20 @@ async function saveTask(task: Task) {
   }
 }
 
-async function deleteTask(task: Task) {
-  const confirmed = window.confirm(`Deseja excluir a tarefa "${task.title}"? Essa ação não pode ser desfeita.`);
-  if (!confirmed) return;
+function requestDelete(task: Task) {
+  editingTaskId.value = null;
+  confirmingDeleteId.value = task.id;
+  void nextTick(() => focusElement(`task-cancel-delete-${task.id}`));
+}
+
+async function cancelDelete(task: Task) {
+  confirmingDeleteId.value = null;
+  await nextTick();
+  focusElement(`task-delete-${task.id}`);
+}
+
+async function confirmDelete(task: Task) {
+  confirmingDeleteId.value = null;
   errorMessage.value = "";
   successMessage.value = "";
   retryLoadAvailable.value = false;
@@ -336,14 +345,11 @@ async function deleteTask(task: Task) {
     activities.value = nextActivities;
     if (expandedTaskId.value === task.id) expandedTaskId.value = null;
     successMessage.value = "Tarefa excluída.";
+    await nextTick();
+    focusElement("tasks-heading");
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : "Não foi possível excluir a tarefa.";
   }
-}
-
-function formatDueDate(value: string | null) {
-  if (!value) return "Sem prazo";
-  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" }).format(new Date(value));
 }
 
 function shortId(id: string) {
@@ -365,13 +371,13 @@ onMounted(loadTasks);
         <a class="nav-item" :class="{ active: activeSection === 'overview' }" href="#overview" :aria-current="activeSection === 'overview' ? 'location' : undefined" @click="activeSection = 'overview'"><span class="nav-icon" aria-hidden="true">▦</span>Visão geral</a>
         <a class="nav-item" :class="{ active: activeSection === 'tasks' }" href="#tasks" :aria-current="activeSection === 'tasks' ? 'location' : undefined" @click="activeSection = 'tasks'"><span class="nav-icon" aria-hidden="true">✓</span>Minhas tarefas</a>
       </nav>
-      <div class="sidebar-bottom"><span class="status-dot" :class="apiConnected === false ? 'status-offline' : apiConnected === true ? 'status-online' : 'status-checking'"></span>{{ apiConnected === false ? "API indisponível" : apiConnected === true ? "API conectada" : "Verificando conexão" }}</div>
+      <div class="sidebar-bottom"><span class="status-dot" aria-hidden="true" :class="apiConnected === false ? 'status-offline' : apiConnected === true ? 'status-online' : 'status-checking'"></span>{{ apiConnected === false ? "API indisponível" : apiConnected === true ? "API conectada" : "Verificando conexão" }}</div>
     </aside>
 
     <section class="main-panel" id="overview">
       <header class="topbar">
         <div class="breadcrumb">Workspace <span>/</span> Visão geral</div>
-        <div class="profile-chip" aria-label="Perfil local"><span class="avatar">TD</span><span>Meu espaço</span></div>
+        <div class="profile-chip"><span class="avatar" aria-hidden="true">TD</span><span>Meu espaço</span></div>
       </header>
 
       <div class="content">
@@ -391,17 +397,17 @@ onMounted(loadTasks);
         <div v-if="successMessage" class="feedback feedback-success" role="status">{{ successMessage }}</div>
 
         <section class="summary-grid" aria-label="Resumo de tarefas">
-          <article class="summary-card"><span class="summary-label">Total de tarefas</span><strong>{{ apiConnected === false ? "—" : String(summary?.total ?? 0).padStart(2, "0") }}</strong><span class="summary-foot">Registros salvos na API</span></article>
-          <article class="summary-card"><span class="summary-label">Em andamento</span><strong>{{ apiConnected === false ? "—" : String(activeCount).padStart(2, "0") }}</strong><span class="summary-foot">Trabalho ativo</span></article>
-          <article class="summary-card"><span class="summary-label">Aguardando retorno</span><strong>{{ apiConnected === false ? "—" : String(waitingCount).padStart(2, "0") }}</strong><span class="summary-foot">Dependem de terceiros</span></article>
-          <article class="summary-card"><span class="summary-label">Concluídas</span><strong>{{ apiConnected === false ? "—" : String(completedCount).padStart(2, "0") }}</strong><span class="summary-foot">Finalizadas</span></article>
-          <article class="summary-card"><span class="summary-label">Atrasadas</span><strong>{{ apiConnected === false ? "—" : String(overdueCount).padStart(2, "0") }}</strong><span class="summary-foot">Prazo já passou</span></article>
-          <article class="summary-card"><span class="summary-label">Prazo próximo</span><strong>{{ apiConnected === false ? "—" : String(dueSoonCount).padStart(2, "0") }}</strong><span class="summary-foot">Próximos 7 dias</span></article>
+          <article class="summary-card"><span class="summary-label">Total de tarefas</span><strong>{{ summaryValue(summary?.total) }}</strong><span class="summary-foot">Registros salvos na API</span></article>
+          <article class="summary-card"><span class="summary-label">Em andamento</span><strong>{{ summaryValue(activeCount) }}</strong><span class="summary-foot">Trabalho ativo</span></article>
+          <article class="summary-card"><span class="summary-label">Aguardando retorno</span><strong>{{ summaryValue(waitingCount) }}</strong><span class="summary-foot">Dependem de terceiros</span></article>
+          <article class="summary-card"><span class="summary-label">Concluídas</span><strong>{{ summaryValue(completedCount) }}</strong><span class="summary-foot">Finalizadas</span></article>
+          <article class="summary-card"><span class="summary-label">Atrasadas</span><strong>{{ summaryValue(overdueCount) }}</strong><span class="summary-foot">Prazo já passou</span></article>
+          <article class="summary-card"><span class="summary-label">Prazo próximo</span><strong>{{ summaryValue(dueSoonCount) }}</strong><span class="summary-foot">Próximos 7 dias</span></article>
         </section>
 
-        <section class="tasks-section" id="tasks">
+        <section class="tasks-section" id="tasks" tabindex="-1">
           <div class="section-heading">
-            <div><h2>Suas tarefas</h2><p>Crie e acompanhe suas próximas ações.</p></div>
+            <div><h2 id="tasks-heading" tabindex="-1">Suas tarefas</h2><p>Crie e acompanhe suas próximas ações.</p></div>
             <span class="task-count">{{ apiConnected === false ? "Dados indisponíveis" : `${visibleTasks.length} de ${filteredTotal} tarefa(s) no filtro` }}</span>
           </div>
 
@@ -419,7 +425,7 @@ onMounted(loadTasks);
           </form>
 
           <div class="task-toolbar">
-            <div class="filter-field"><label class="field-label" for="task-search">Buscar tarefas</label><input id="task-search" v-model="searchDraft" type="search" placeholder="Título ou descrição" @change="applySearch" @keyup.enter="applySearch" /></div>
+            <div class="filter-field"><label class="field-label" for="task-search">Buscar tarefas</label><input id="task-search" v-model="searchDraft" type="search" placeholder="Título ou descrição" @change="applySearch" @search="applySearch" @keyup.enter="applySearch" /></div>
             <div class="filter-field"><label class="field-label" for="task-sort">Ordenação</label><select id="task-sort" v-model="sortOrder" class="filter-select"><option value="dueAsc">Prazo mais próximo</option><option value="dueDesc">Prazo mais distante</option><option value="newest">Mais recentes</option><option value="oldest">Mais antigas</option></select></div>
             <div class="filter-field"><label class="field-label" for="status-filter">Status</label>
               <select id="status-filter" v-model="statusFilter" class="filter-select">
@@ -459,25 +465,32 @@ onMounted(loadTasks);
                     <span v-if="task.isDemo" class="demo-task-badge">Demonstração</span>
                   </div>
                   <p v-if="task.description">{{ task.description }}</p>
-                  <div class="task-meta"><span class="task-id">{{ shortId(task.id) }}</span><span class="meta-separator">·</span><span>Prazo: {{ formatDueDate(task.dueAt) }}</span><span v-if="dueState(task)" class="due-indicator" :class="'due-' + dueState(task)">{{ dueStateLabel(task) }}</span></div>
+                  <div class="task-meta"><span class="task-id">{{ shortId(task.id) }}</span><span class="meta-separator" aria-hidden="true">·</span><span>Prazo: {{ formatDueDate(task.dueAt) }}</span><span v-if="dueState(task)" class="due-indicator" :class="'due-' + dueState(task)">{{ dueStateLabel(dueState(task)) }}</span></div>
                 </div>
                 <div class="task-actions">
-                  <label class="status-control"><span class="sr-only">Status de {{ task.title }}</span>
-                    <select :value="task.status" class="task-status-select" @change="updateStatus(task, ($event.target as HTMLSelectElement).value as TaskStatus)">
-                      <option value="NEW">{{ statusLabels.NEW }}</option><option value="IN_PROGRESS">{{ statusLabels.IN_PROGRESS }}</option><option value="WAITING">{{ statusLabels.WAITING }}</option><option value="COMPLETED">{{ statusLabels.COMPLETED }}</option>
-                    </select>
-                  </label>
-                  <button class="secondary-button" type="button" @click="startEditing(task)">Editar</button>
-                  <button class="secondary-button" type="button" @click="toggleActivities(task)">{{ expandedTaskId === task.id ? "Ocultar histórico" : "Histórico" }}</button>
-                  <button class="danger-button" type="button" @click="deleteTask(task)">Excluir</button>
+                  <div v-if="confirmingDeleteId === task.id" class="delete-confirm" role="group" :aria-label="`Confirmar exclusão de ${task.title}`" @keydown.esc.stop.prevent="cancelDelete(task)">
+                    <span :id="`task-confirm-text-${task.id}`" class="delete-confirm-text">Excluir &ldquo;{{ task.title }}&rdquo;? Não é possível desfazer.</span>
+                    <button class="danger-button danger-button-solid" type="button" :aria-describedby="`task-confirm-text-${task.id}`" @click="confirmDelete(task)">Confirmar exclusão</button>
+                    <button :id="`task-cancel-delete-${task.id}`" class="secondary-button" type="button" :aria-describedby="`task-confirm-text-${task.id}`" @click="cancelDelete(task)">Cancelar</button>
+                  </div>
+                  <template v-else>
+                    <label class="status-control"><span class="sr-only">Status de {{ task.title }}</span>
+                      <select :value="task.status" class="task-status-select" @change="updateStatus(task, ($event.target as HTMLSelectElement).value as TaskStatus)">
+                        <option value="NEW">{{ statusLabels.NEW }}</option><option value="IN_PROGRESS">{{ statusLabels.IN_PROGRESS }}</option><option value="WAITING">{{ statusLabels.WAITING }}</option><option value="COMPLETED">{{ statusLabels.COMPLETED }}</option>
+                      </select>
+                    </label>
+                    <button :id="`task-edit-${task.id}`" class="secondary-button" type="button" :aria-label="`Editar tarefa ${task.title}`" @click="startEditing(task)">Editar</button>
+                    <button :id="`task-history-${task.id}`" class="secondary-button" type="button" :aria-expanded="expandedTaskId === task.id" :aria-controls="`activity-${task.id}`" :aria-label="`${expandedTaskId === task.id ? 'Ocultar histórico' : 'Histórico'} de ${task.title}`" @click="toggleActivities(task)">{{ expandedTaskId === task.id ? "Ocultar histórico" : "Histórico" }}</button>
+                    <button :id="`task-delete-${task.id}`" class="danger-button" type="button" :aria-label="`Excluir tarefa ${task.title}`" @click="requestDelete(task)">Excluir</button>
+                  </template>
                 </div>
               </template>
-              <div v-if="expandedTaskId === task.id" class="activity-panel" aria-live="polite">
+              <div v-if="expandedTaskId === task.id" :id="`activity-${task.id}`" class="activity-panel" role="region" :aria-label="`Histórico de ${task.title}`" aria-live="polite">
                 <strong>Histórico</strong>
-                <p v-if="activityLoadingTaskId === task.id" class="activity-empty">Carregando histórico...</p>
+                <p v-if="activityLoading[task.id]" class="activity-empty">Carregando histórico...</p>
                 <div v-else-if="activityErrors[task.id]" class="activity-error" role="alert">
                   <span>{{ activityErrors[task.id] }}</span>
-                  <button class="text-button" type="button" @click="loadActivities(task)">Tentar novamente</button>
+                  <button class="text-button" type="button" :aria-label="`Tentar novamente carregar o histórico de ${task.title}`" @click="loadActivities(task)">Tentar novamente</button>
                 </div>
                 <div v-else-if="activities[task.id]?.length" class="activity-list">
                   <div v-for="activity in activities[task.id]" :key="activity.id" class="activity-item">

@@ -177,6 +177,7 @@ async function signOut() {
 
 <template>
   <template v-if="localMode || session || neonUser">
+    <a class="skip-link" href="#tasks">Pular para as tarefas</a>
     <div v-if="session || neonUser" class="account-bar">
       <span>Conta conectada</span>
       <span v-if="notice" class="account-notice" role="status">{{ notice }}</span>

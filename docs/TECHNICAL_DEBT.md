@@ -10,7 +10,7 @@ owns task state. This file records tradeoffs, not a second implementation ledger
 | P1 | Script-readable tokens | XSS can access sessionStorage | Evaluate HttpOnly/Secure/SameSite with origin/CSRF rules; preserve existing users |
 | P1 | Account budgets are not platform abuse limits | Account rotation causes row growth; victim budget exhaustion affects availability | Layer platform request limits, trusted-IP verification, retention and monitoring |
 | P1 | Shared budget retention not scheduled | Expired rows reset but inactive keys accumulate | Index exists; reviewed bounded cleanup; no production cron added implicitly |
-| P2 | TaskDashboard combines API, forms, dates and layout | 506 lines couples independent behavior | Extract tested modules incrementally; preserve stale-response guards |
+| P2 | TaskDashboard still combines API, forms, cards and layout (521 lines) | One component couples independent behavior | Date helpers were extracted to task-dates.ts with tests; continue extracting modules incrementally and preserve stale-response guards |
 | P2 | List search uses contains/ILIKE and offset pagination | Deep offsets/search can cost more at scale | Measure query plans/workload first; consider cursor/FTS only with evidence |
 | P2 | History endpoint returns whole activity list | Long-lived tasks can grow response size | Add bounded paging with compatibility and UI support |
 | P2 | Contract types duplicated between Vue and API | Drift risk | Consolidate used contracts without a premature shared framework |
@@ -18,7 +18,7 @@ owns task state. This file records tradeoffs, not a second implementation ledger
 | P2 | No shutdown pool lifecycle | Local processes may close abruptly | Inject pool lifecycle and test SIGTERM shutdown separately from serverless |
 | P2 | No committed browser E2E or lint command | Local/manual evidence is harder to reproduce | CI disposable full-flow tests; choose lint scope/config explicitly |
 | P2 | Runtime versions differ | Local/CI/Vercel behavior may diverge | Matrix validation; production settings require authorization |
-| P2 | Visual accessibility not measured | Responsive CSS alone does not prove keyboard/contrast/mobile quality | Rendered viewport and keyboard checks, then measured improvements |
+| P2 | Visual accessibility only partially verified | Rendered light/dark checks, keyboard focus flows and text-contrast measurements now exist; no assistive-technology session, 200% zoom or CI browser test | Add browser E2E, screen-reader and reflow checks before claiming WCAG conformance |
 | P3 | No themes/PWA/calendar/advanced task organization | Product roadmap rather than an existing regression | Implement after secure core with real persistence |
 | P4 | Shared workspaces/billing/public API | Premature complexity | Defer until core is proven |
 

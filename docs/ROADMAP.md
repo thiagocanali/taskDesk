@@ -107,3 +107,11 @@ recreated. Detailed states/acceptance live in IMPLEMENTATION_STATUS.md.
 
 P4 collaboration, billing, native apps, public APIs and webhooks remain deferred.
 No email/AI integration phase was opened implicitly by accepting this roadmap.
+
+## Rendered UI batch — 2026-12-27 (IN_REVIEW)
+
+- [x] Rendered audit at desktop and mobile widths in light and dark themes, with a synthetic account (AUDIT.md, R-01–R-10).
+- [x] Semantic CSS tokens and dark theme for the web UI, including native controls and theme-color.
+- [x] Keyboard and screen-reader improvements: skip link, task-specific action names, aria-expanded/controls, focus restore after edit/delete, inline delete confirmation.
+- [x] Due-date helpers extracted to a tested module; UTC display fixed for UTC+13/+14.
+- [ ] Browser E2E in CI with a disposable database; assistive-technology session; 200% zoom and reflow; hosted verification.

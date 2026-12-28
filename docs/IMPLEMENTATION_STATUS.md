@@ -5,7 +5,22 @@ and hosted activation. Source in an open PR is IN_REVIEW, not DONE.
 The master plan supplied on 2026-11-26 is the product direction; existing
 AGENTS.md safety/review gates remain in force.
 
-## Active batch — foundation audit and authentication (PR #24)
+## Active batch — rendered UI audit, tokens and dashboard accessibility (2026-12-27)
+
+| ID | Phase / priority | Task | Dependencies | State | Acceptance / evidence | Files |
+| --- | --- | --- | --- | --- | --- | --- |
+| TD-300 | 03/16 / P1 | Rendered responsive, keyboard and contrast audit | Local preview with a synthetic account | IN_REVIEW | Mobile 390×844 and desktop 1350×817, light/dark; 0 contrast failures in 224 dashboard and 14 login text nodes per theme; findings in AUDIT.md | AUDIT.md |
+| TD-301 | 03 / P1 | Semantic design tokens and dark theme | TD-300 | IN_REVIEW | UI colors come from tokens; `prefers-color-scheme` dark theme; native controls follow `color-scheme`; search field styled | style.css, index.html |
+| TD-302 | 16 / P1 | Keyboard, focus and screen-reader fixes | TD-301 | IN_REVIEW | Skip link; task-specific action names; aria-expanded/controls; focus moved into edit and restored; inline delete confirmation replaces `window.confirm`; decorative glyphs hidden | TaskDashboard.vue, App.vue, specs |
+| TD-303 | 01/17 / P2 | UTC-safe date helpers extracted and tested | — | IN_REVIEW | Due-date display uses UTC; boundary tests including UTC+14; task serializer unit-tested | task-dates.ts, task-dates.spec.ts |
+| TD-304 | 17 / P2 | Per-task history loading and search-clear event | — | IN_REVIEW | Concurrent history requests keep their own loading state; clearing search reapplies | TaskDashboard.vue, TaskDashboard.spec.ts |
+| TD-305 | 18 / P0 | Validation of this batch | TD-300–304 | IN_REVIEW | Typecheck, 72 web + 69 API tests (16 PostgreSQL integration tests delegated to CI), production build and `audit:prod` | — |
+
+This batch is front-end only: no API, schema, migration, authentication or hosted
+configuration change. It does not verify a hosted deployment, real assistive
+technology or 200% zoom. The sections below remain historical records.
+
+## Previous batch — foundation audit and authentication (PR #24)
 | ID | Phase / priority | Task | Dependencies | State | Acceptance / evidence | Files |
 | --- | --- | --- | --- | --- | --- | --- |
 | TD-100 | 00 / P0 | Reconcile main, PRs, CI and infrastructure | Read-only connectors | IN_REVIEW | Audit identifies real code vs hosted state; no duplicate PR | AUDIT.md |
@@ -42,7 +57,7 @@ not yet integrated into main.
 1. IN_REVIEW: request IDs, structured metadata-only diagnostics and response-contract tests in stacked branch feat/api-request-diagnostics; see API_OBSERVABILITY.md (TD-200–204).
 2. IN_REVIEW in the same diagnostics branch: extracted API client, bounded requests, typed correlation errors and cancellation of obsolete reads; see API_OBSERVABILITY.md (TD-205–209).
 3. Write the cookie/session ADR before changing storage or transport.
-4. Perform a rendered responsive/keyboard audit and establish design tokens.
+4. IN_REVIEW: rendered responsive/keyboard audit, design tokens, dark theme and dashboard accessibility fixes (TD-300–305); real assistive technology and 200% zoom still unverified.
 5. Add browser E2E to CI with a disposable database, without paid services.
 
 Do not start email integration or AI until the foundation/privacy gates and the

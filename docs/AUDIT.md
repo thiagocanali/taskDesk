@@ -64,3 +64,41 @@ Node-based direct tool entry points were used instead. No lint command exists.
 No hosted migrations, production settings or real data were changed.
 
 See IMPLEMENTATION_STATUS.md for delivery states and exact resumption point.
+
+## Rendered UI audit — 2026-12-27
+
+Scope: `AUTH_MODE=neon` development build served by Vite with the Express API and
+a synthetic account, at 1350×817 (desktop) and 390×844 (mobile), under
+`prefers-color-scheme: light` and `dark`. States inspected: login and registration
+forms, empty list, populated list with due-soon and overdue tasks, expanded
+history, edit form and inline delete confirmation. This is a development-preview
+audit, not hosted production verification and not an assistive-technology session.
+
+Method: rendered screenshots plus a DOM walk that computes the WCAG contrast ratio
+for every visible text node against its nearest opaque ancestor background, using
+4.5:1 for normal text, 3:1 for large text and skipping disabled controls. A
+synthetic `#9aa4b2`-on-white sample confirmed the checker reports failures.
+
+Measured result: 0 contrast failures in 224 checked dashboard text nodes per theme
+and 14 per theme on the login screen. Interactive field borders use `#8591a6` on
+white (3.18:1) and `#6b7ca3` on dark surfaces (3.41:1); focus outlines use
+`#3f51c9` on light (6.50:1) and `#aab4ff` on dark (8.57:1).
+
+| ID | Finding (before) | Action / status |
+| --- | --- | --- |
+| R-01 | Search field rendered as an unstyled native input | FIXED: shared field tokens, 220px minimum at desktop, full width on mobile |
+| R-02 | Hard-coded colors, no dark theme, native controls stayed light | FIXED: semantic tokens, `prefers-color-scheme: dark`, `color-scheme`, theme-color media |
+| R-03 | Low-contrast small text (eyebrow 3.56:1, sidebar label 3.53:1, summary foot 4.10:1, note 4.28:1) | FIXED: tokens adjusted to ≥4.5:1 |
+| R-04 | Repeated "Editar / Histórico / Excluir" names; history state not exposed | FIXED: task-specific accessible names, `aria-expanded`, `aria-controls`, labelled region |
+| R-05 | Focus stayed on removed controls after edit/cancel; delete used blocking `window.confirm` | FIXED: focus moves into the edit field and back to the task control; inline confirmation with Escape and focus restoration |
+| R-06 | Successive tasks shared one history-loading id | FIXED: per-task loading state with regression test |
+| R-07 | Due dates rendered in the browser timezone, one day late in UTC+13/+14 | FIXED: UTC formatting with a Pacific/Kiritimati unit test |
+| R-08 | Zero-padded counters announced literally and stale zeros flashed during refresh | FIXED: plain numbers with tabular figures; em dash until a summary is present |
+| R-09 | Native search clear could leave a stale filtered list | FIXED: the `search` event reapplies the draft |
+| R-10 | Decorative glyphs exposed to assistive technology; no bypass for navigation | FIXED: separators, dots and avatar marked `aria-hidden`; skip link added |
+
+Residual, unverified here: real screen-reader sessions (NVDA/VoiceOver), 200% zoom
+and reflow, a committed keyboard-only browser test in CI, a boundary check for
+every custom control, and hosted-environment rendering. No Lighthouse/performance
+run was made, no WCAG or legal compliance is claimed, and no hosted data,
+migration or production setting was changed.
