@@ -28,6 +28,8 @@ describe("account access",()=>{
   await wrapper.find("form").trigger("submit");await flushPromises();
   expect(mocks.signInWithPassword).toHaveBeenCalledWith({email:"person@example.test",password:"test-password"});
   expect(wrapper.text()).toContain("Tarefas privadas");
+  expect(wrapper.find(".skip-link").attributes("href")).toBe("#tasks");
+  expect(wrapper.find(".skip-link").text()).toBe("Pular para as tarefas");
   mocks.signOut.mockResolvedValue({error:null});
   await wrapper.find("button").trigger("click");await flushPromises();
   expect(wrapper.find('[data-testid="dashboard"]').exists()).toBe(false);

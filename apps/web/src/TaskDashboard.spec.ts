@@ -14,6 +14,7 @@ let historyFailure:string|null;
 let listRequests:string[];
 function summary() {return {total:items.length,inProgress:items.filter(t=>t.status==="IN_PROGRESS").length,waiting:items.filter(t=>t.status==="WAITING").length,completed:items.filter(t=>t.status==="COMPLETED").length,overdue:0,dueSoon:0};}
 async function render(){const wrapper=mount(App);await flushPromises();return wrapper;}
+async function renderAttached(){const wrapper=mount(App,{attachTo:document.body});await flushPromises();return wrapper;}
 describe("task dashboard with paginated API",()=>{
  beforeEach(()=>{
   vi.useFakeTimers({toFake:["Date"]});vi.setSystemTime(new Date("2026-11-08T12:00:00.000Z"));
@@ -55,7 +56,7 @@ describe("task dashboard with paginated API",()=>{
   });
   vi.stubGlobal("fetch",fetchMock);
  });
- afterEach(()=>{vi.unstubAllGlobals();vi.useRealTimers();vi.restoreAllMocks();});
+ afterEach(()=>{document.body.innerHTML="";vi.unstubAllGlobals();vi.useRealTimers();vi.restoreAllMocks();});
  it("loads summary separately from first page and loads more without duplicates",async()=>{
   items=Array.from({length:28},(_,i)=>makeTask("task-"+i,"Tarefa "+i));
   const wrapper=await render();
@@ -162,8 +163,8 @@ describe("task dashboard with paginated API",()=>{
   await edit.find("input[id^=edit-title-]").setValue("Título editado");
   await edit.trigger("submit");await flushPromises();
   expect(wrapper.text()).toContain("Tarefa atualizada.");
-  vi.spyOn(window,"confirm").mockReturnValue(true);
   await wrapper.find(".danger-button").trigger("click");await flushPromises();
+  await wrapper.find(".danger-button-solid").trigger("click");await flushPromises();
   expect(wrapper.text()).toContain("Tarefa excluída.");
   expect(wrapper.findAll(".task-card")).toHaveLength(1);
  });
@@ -185,10 +186,91 @@ describe("task dashboard with paginated API",()=>{
  });
  it("does not delete a task if confirmation is cancelled",async()=>{
   items=[makeTask("task-1","Manter tarefa")];
-  vi.spyOn(window,"confirm").mockReturnValue(false);
   const wrapper=await render();
   await wrapper.find(".danger-button").trigger("click");await flushPromises();
   expect(items).toHaveLength(1);
+  expect(wrapper.text()).toContain("Confirmar exclusão");
+  await wrapper.find(".delete-confirm .secondary-button").trigger("click");await flushPromises();
+  expect(items).toHaveLength(1);
+  expect(wrapper.find(".delete-confirm").exists()).toBe(false);
   expect(wrapper.text()).toContain("Manter tarefa");
+ });
+ it("names task actions for assistive technology and exposes history state",async()=>{
+  items=[makeTask("task-1","Revisar contrato",{dueAt:"2026-11-10T12:00:00.000Z"})];
+  const wrapper=await render();
+  expect(wrapper.find("#task-edit-task-1").attributes("aria-label")).toBe("Editar tarefa Revisar contrato");
+  expect(wrapper.find("#task-delete-task-1").attributes("aria-label")).toBe("Excluir tarefa Revisar contrato");
+  expect(wrapper.text()).toContain("Prazo: 10 de nov. de 2026");
+  expect(wrapper.text()).toContain("Prazo próximo");
+  const history=wrapper.find("#task-history-task-1");
+  expect(history.attributes("aria-expanded")).toBe("false");
+  expect(history.attributes("aria-controls")).toBe("activity-task-1");
+  expect(history.attributes("aria-label")).toBe("Histórico de Revisar contrato");
+  await history.trigger("click");await flushPromises();
+  expect(wrapper.find("#task-history-task-1").attributes("aria-expanded")).toBe("true");
+  expect(wrapper.find("#task-history-task-1").attributes("aria-label")).toBe("Ocultar histórico de Revisar contrato");
+  const panel=wrapper.find("#activity-task-1");
+  expect(panel.attributes("role")).toBe("region");
+  expect(panel.attributes("aria-label")).toBe("Histórico de Revisar contrato");
+ });
+ it("moves focus into the edit form and back to the edit control",async()=>{
+  items=[makeTask("task-1","Original")];
+  const wrapper=await renderAttached();
+  await wrapper.find("#task-edit-task-1").trigger("click");await flushPromises();
+  expect(document.activeElement?.id).toBe("edit-title-task-1");
+  await wrapper.find("form.edit-form .secondary-button").trigger("click");await flushPromises();
+  expect(document.getElementById("edit-title-task-1")).toBeNull();
+  expect(document.activeElement?.id).toBe("task-edit-task-1");
+  wrapper.unmount();
+ });
+ it("asks for inline confirmation before deleting and restores focus when cancelled",async()=>{
+  items=[makeTask("task-1","Manter tarefa")];
+  const wrapper=await renderAttached();
+  await wrapper.find("#task-delete-task-1").trigger("click");await flushPromises();
+  expect(wrapper.find(".delete-confirm").exists()).toBe(true);
+  expect(document.activeElement?.id).toBe("task-cancel-delete-task-1");
+  expect(fetchMock.mock.calls.some(([,options])=>options?.method==="DELETE")).toBe(false);
+  await wrapper.find(".delete-confirm").trigger("keydown",{key:"Escape"});await flushPromises();
+  expect(wrapper.find(".delete-confirm").exists()).toBe(false);
+  expect(items).toHaveLength(1);
+  expect(document.activeElement?.id).toBe("task-delete-task-1");
+  wrapper.unmount();
+ });
+ it("keeps each task history loading indicator independent",async()=>{
+  items=[makeTask("task-1","Primeira"),makeTask("task-2","Segunda")];
+  const original=fetchMock.getMockImplementation() as (url:string,options?:RequestInit)=>Promise<Response>;
+  const resolvers:Record<string,(value:Response)=>void>={};
+  fetchMock.mockImplementation((url:string,options?:RequestInit)=>{
+   const match=/\/tasks\/(task-\d)\/activities/.exec(url);
+   if(match) return new Promise<Response>(resolve=>{resolvers[match[1]!]=resolve;});
+   return original(url,options);
+  });
+  const wrapper=await render();
+  await wrapper.find("#task-history-task-1").trigger("click");await flushPromises();
+  expect(wrapper.text()).toContain("Carregando histórico...");
+  await wrapper.find("#task-history-task-2").trigger("click");await flushPromises();
+  resolvers["task-1"]!(response({data:[{id:"a1",taskId:"task-1",type:"CREATED",message:"Atividade da primeira.",createdAt:"2026-11-08T10:00:00.000Z"}]}));
+  await flushPromises();
+  expect(wrapper.text()).toContain("Carregando histórico...");
+  resolvers["task-2"]!(response({data:[{id:"a2",taskId:"task-2",type:"CREATED",message:"Atividade da segunda.",createdAt:"2026-11-08T10:00:00.000Z"}]}));
+  await flushPromises();
+  expect(wrapper.text()).toContain("Atividade da segunda.");
+  expect(wrapper.text()).not.toContain("Carregando histórico...");
+ });
+ it("exposes the tasks section as a programmatic focus target",async()=>{
+  const wrapper=await render();
+  expect(wrapper.find("#tasks").attributes("tabindex")).toBe("-1");
+  expect(wrapper.find("#tasks-heading").attributes("tabindex")).toBe("-1");
+ });
+ it("reapplies the search when the native search clear control is used",async()=>{
+  items=[makeTask("task-1","Contrato")];
+  const wrapper=await render();
+  await wrapper.find("#task-search").setValue("contrato");
+  await wrapper.find("#task-search").trigger("change");await flushPromises();
+  const before=listRequests.length;
+  await wrapper.find("#task-search").setValue("");
+  await wrapper.find("#task-search").trigger("search");await flushPromises();
+  expect(listRequests.length).toBe(before+1);
+  expect(listRequests.at(-1)).not.toContain("search=");
  });
 });
